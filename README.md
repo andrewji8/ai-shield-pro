@@ -1,6 +1,8 @@
-### ğŸ“„ README.md
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+
+### ?? README.md
 ```markdown
-# ğŸ›¡ï¸ AI Shield Pro
+# ??? AI Shield Pro
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/)
@@ -10,21 +12,21 @@
 
 ---
 
-## ğŸ‡¬ğŸ‡§ English Description
+## ???? English Description
 
 **AI Shield Pro** is an AI-powered malware detection and threat management system that combines machine learning, real-time monitoring, and enterprise-grade security practices to protect your infrastructure.
 
-### âœ¨ Key Features
+### ? Key Features
 
-- ğŸ¤– **AI-Powered Detection**: RandomForest-based PE file analysis with SHA256 model integrity verification
-- âš¡ **Fully Asynchronous Backend**: FastAPI + SQLAlchemy 2.0 Async + asyncpg for high concurrency
-- ğŸ”’ **Enterprise Security**: JWT authentication, rate limiting (SlowAPI), CORS protection, data leak prevention
-- ğŸ“¡ **Real-Time WebSocket Monitoring**: Live threat alerts with auto-quarantine and exponential backoff reconnection
-- ğŸ³ **Production-Ready Docker**: Multi-stage builds, non-root user, health checks, and PostgreSQL/Redis orchestration
-- ğŸ“Š **PDF Audit Reports**: One-click security report export with jsPDF
-- ğŸ”„ **Threat Lifecycle Management**: Quarantine, restore, permanently delete with optimistic locking
+- ?? **AI-Powered Detection**: RandomForest-based PE file analysis with SHA256 model integrity verification
+- ? **Fully Asynchronous Backend**: FastAPI + SQLAlchemy 2.0 Async + asyncpg for high concurrency
+- ?? **Enterprise Security**: JWT authentication, rate limiting (SlowAPI), CORS protection, data leak prevention
+- ?? **Real-Time WebSocket Monitoring**: Live threat alerts with auto-quarantine and exponential backoff reconnection
+- ?? **Production-Ready Docker**: Multi-stage builds, non-root user, health checks, and PostgreSQL/Redis orchestration
+- ?? **PDF Audit Reports**: One-click security report export with jsPDF
+- ?? **Threat Lifecycle Management**: Quarantine, restore, permanently delete with optimistic locking
 
-### ğŸ› ï¸ Tech Stack
+### ??? Tech Stack
 
 **Backend**
 - Python 3.11, FastAPI (async), SQLAlchemy 2.0 (Async), Alembic
@@ -41,7 +43,7 @@
 - Gunicorn + Uvicorn workers (4 workers)
 - Health checks, non-root container user
 
-### ğŸš€ Quick Start (Docker)
+### ?? Quick Start (Docker)
 
 ```bash
 # 1. Clone the repository
@@ -65,76 +67,76 @@ open http://localhost:8000/docs
 
 ---
 
-## ğŸ‡¨ğŸ‡³ ä¸­æ–‡ç®€ä»‹
+## ???? ÖĞÎÄ¼ò½é
 
-**AI Shield Pro** æ˜¯ä¸€å¥— AI é©±åŠ¨çš„æ¶æ„è½¯ä»¶æ£€æµ‹ä¸å¨èƒç®¡ç†ç³»ç»Ÿï¼Œç»“åˆæœºå™¨å­¦ä¹ ã€å®æ—¶ç›‘æ§ä¸ä¼ä¸šçº§å®‰å…¨å®è·µï¼Œä¸ºæ‚¨çš„åŸºç¡€è®¾æ–½æä¾›å…¨æ–¹ä½é˜²æŠ¤ã€‚
+**AI Shield Pro** ÊÇÒ»Ì× AI Çı¶¯µÄ¶ñÒâÈí¼ş¼ì²âÓëÍşĞ²¹ÜÀíÏµÍ³£¬½áºÏ»úÆ÷Ñ§Ï°¡¢ÊµÊ±¼à¿ØÓëÆóÒµ¼¶°²È«Êµ¼ù£¬ÎªÄúµÄ»ù´¡ÉèÊ©Ìá¹©È«·½Î»·À»¤¡£
 
-### âœ¨ æ ¸å¿ƒç‰¹æ€§
+### ? ºËĞÄÌØĞÔ
 
-- ğŸ¤– **AI æ™ºèƒ½æ£€æµ‹**: åŸºäº RandomForest çš„ PE æ–‡ä»¶åˆ†æï¼Œå†…ç½® SHA256 æ¨¡å‹å®Œæ•´æ€§æ ¡éªŒ
-- âš¡ **å…¨å¼‚æ­¥åç«¯**: FastAPI + SQLAlchemy 2.0 Async + asyncpgï¼Œæ”¯æŒé«˜å¹¶å‘åœºæ™¯
-- ğŸ”’ **ä¼ä¸šçº§å®‰å…¨**: JWT é‰´æƒã€SlowAPI é€Ÿç‡é™åˆ¶ã€CORS ä¿æŠ¤ã€æ•°æ®æ³„æ¼é˜²æŠ¤
-- ğŸ“¡ **WebSocket å®æ—¶ç›‘æ§**: å®æ—¶å¨èƒå‘Šè­¦ï¼Œæ”¯æŒè‡ªåŠ¨éš”ç¦»ä¸æŒ‡æ•°é€€é¿é‡è¿
-- ğŸ³ **ç”Ÿäº§çº§ Docker**: å¤šé˜¶æ®µæ„å»ºã€é root ç”¨æˆ·ã€å¥åº·æ£€æŸ¥ã€PostgreSQL/Redis ç¼–æ’
-- ğŸ“Š **PDF å®¡è®¡æŠ¥å‘Š**: ä¸€é”®å¯¼å‡ºå®‰å…¨å®¡è®¡æŠ¥å‘Š (jsPDF)
-- ğŸ”„ **å¨èƒç”Ÿå‘½å‘¨æœŸç®¡ç†**: éš”ç¦»ã€æ¢å¤ã€æ°¸ä¹…åˆ é™¤ï¼Œå†…ç½®ä¹è§‚é”é˜²å†²çª
+- ?? **AI ÖÇÄÜ¼ì²â**: »ùÓÚ RandomForest µÄ PE ÎÄ¼ş·ÖÎö£¬ÄÚÖÃ SHA256 Ä£ĞÍÍêÕûĞÔĞ£Ñé
+- ? **È«Òì²½ºó¶Ë**: FastAPI + SQLAlchemy 2.0 Async + asyncpg£¬Ö§³Ö¸ß²¢·¢³¡¾°
+- ?? **ÆóÒµ¼¶°²È«**: JWT ¼øÈ¨¡¢SlowAPI ËÙÂÊÏŞÖÆ¡¢CORS ±£»¤¡¢Êı¾İĞ¹Â©·À»¤
+- ?? **WebSocket ÊµÊ±¼à¿Ø**: ÊµÊ±ÍşĞ²¸æ¾¯£¬Ö§³Ö×Ô¶¯¸ôÀëÓëÖ¸ÊıÍË±ÜÖØÁ¬
+- ?? **Éú²ú¼¶ Docker**: ¶à½×¶Î¹¹½¨¡¢·Ç root ÓÃ»§¡¢½¡¿µ¼ì²é¡¢PostgreSQL/Redis ±àÅÅ
+- ?? **PDF Éó¼Æ±¨¸æ**: Ò»¼üµ¼³ö°²È«Éó¼Æ±¨¸æ (jsPDF)
+- ?? **ÍşĞ²ÉúÃüÖÜÆÚ¹ÜÀí**: ¸ôÀë¡¢»Ö¸´¡¢ÓÀ¾ÃÉ¾³ı£¬ÄÚÖÃÀÖ¹ÛËø·À³åÍ»
 
-### ğŸ› ï¸ æŠ€æœ¯æ ˆ
+### ??? ¼¼ÊõÕ»
 
-**åç«¯**
-- Python 3.11, FastAPI (å¼‚æ­¥), SQLAlchemy 2.0 (Async), Alembic
-- python-jose (JWT), SlowAPI (é™æµ), scikit-learn, joblib
+**ºó¶Ë**
+- Python 3.11, FastAPI (Òì²½), SQLAlchemy 2.0 (Async), Alembic
+- python-jose (JWT), SlowAPI (ÏŞÁ÷), scikit-learn, joblib
 - PostgreSQL 16 (asyncpg), Redis 7
 
-**å‰ç«¯**
+**Ç°¶Ë**
 - React 18, TypeScript, Vite
 - Tailwind CSS, shadcn/ui, Axios, WebSocket
-- jsPDF + jspdf-autotable (PDF å¯¼å‡º)
+- jsPDF + jspdf-autotable (PDF µ¼³ö)
 
 **DevOps**
-- Docker å¤šé˜¶æ®µæ„å»º, Docker Compose
+- Docker ¶à½×¶Î¹¹½¨, Docker Compose
 - Gunicorn + Uvicorn workers (4 workers)
-- å¥åº·æ£€æŸ¥, é root å®¹å™¨ç”¨æˆ·
+- ½¡¿µ¼ì²é, ·Ç root ÈİÆ÷ÓÃ»§
 
-### ğŸš€ å¿«é€Ÿå¼€å§‹ (Docker)
+### ?? ¿ìËÙ¿ªÊ¼ (Docker)
 
 ```bash
-# 1. å…‹éš†ä»“åº“
+# 1. ¿ËÂ¡²Ö¿â
 git clone https://github.com/YOUR_USERNAME/ai-shield-pro.git
 cd ai-shield-pro
 
-# 2. é…ç½®ç¯å¢ƒå˜é‡
+# 2. ÅäÖÃ»·¾³±äÁ¿
 cp .env.example .env
-# ç¼–è¾‘ .env æ–‡ä»¶ï¼Œè®¾ç½® JWT_SECRET_KEY ç­‰ç”Ÿäº§ç¯å¢ƒé…ç½®
+# ±à¼­ .env ÎÄ¼ş£¬ÉèÖÃ JWT_SECRET_KEY µÈÉú²ú»·¾³ÅäÖÃ
 
-# 3. å¯åŠ¨æ‰€æœ‰æœåŠ¡
+# 3. Æô¶¯ËùÓĞ·şÎñ
 docker-compose up -d
 
-# 4. è®¿é—® Swagger UI
+# 4. ·ÃÎÊ Swagger UI
 open http://localhost:8000/docs
 ```
 
-**é»˜è®¤æµ‹è¯•è´¦å·** (ç”¨äº `/api/auth/login`):
-- ç”¨æˆ·å: `admin`
-- å¯†ç : `admin123`
+**Ä¬ÈÏ²âÊÔÕËºÅ** (ÓÃÓÚ `/api/auth/login`):
+- ÓÃ»§Ãû: `admin`
+- ÃÜÂë: `admin123`
 
 ---
 
-## ğŸ“œ License / è®¸å¯è¯
+## ?? License / Ğí¿ÉÖ¤
 
 This project is licensed under the **MIT License**.  
-æœ¬é¡¹ç›®é‡‡ç”¨ **MIT License**ã€‚
+±¾ÏîÄ¿²ÉÓÃ **MIT License**¡£
 
 ---
 
-## âš ï¸ Security Note / å®‰å…¨æç¤º
+## ?? Security Note / °²È«ÌáÊ¾
 
-- ğŸš« **Never commit `.env` to Git** â€” åˆ‡å‹¿å°† `.env` æ–‡ä»¶æäº¤åˆ° Git ä»“åº“
-- ğŸ”‘ **Change `JWT_SECRET_KEY` immediately** â€” ç”Ÿäº§ç¯å¢ƒå¿…é¡»ä¿®æ”¹é»˜è®¤çš„ `JWT_SECRET_KEY`
-- ğŸ³ **Use strong passwords for PostgreSQL** â€” Docker Compose ä¸­çš„é»˜è®¤æ•°æ®åº“å¯†ç ä»…ç”¨äºå¼€å‘ç¯å¢ƒ
-- ğŸ“ **Restrict file upload directory permissions** â€” ç¡®ä¿ `uploads/` å’Œ `quarantine/` ç›®å½•æƒé™æœ€å°åŒ–
+- ?? **Never commit `.env` to Git** ¡ª ÇĞÎğ½« `.env` ÎÄ¼şÌá½»µ½ Git ²Ö¿â
+- ?? **Change `JWT_SECRET_KEY` immediately** ¡ª Éú²ú»·¾³±ØĞëĞŞ¸ÄÄ¬ÈÏµÄ `JWT_SECRET_KEY`
+- ?? **Use strong passwords for PostgreSQL** ¡ª Docker Compose ÖĞµÄÄ¬ÈÏÊı¾İ¿âÃÜÂë½öÓÃÓÚ¿ª·¢»·¾³
+- ?? **Restrict file upload directory permissions** ¡ª È·±£ `uploads/` ºÍ `quarantine/` Ä¿Â¼È¨ÏŞ×îĞ¡»¯
 
 ---
 
-*Built with â¤ï¸ by the AI Shield Pro Team*
+*Built with ?? by the AI Shield Pro Team*
 ```
