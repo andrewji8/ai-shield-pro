@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, startTransition } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { Shield, Scan, AlertTriangle, CheckCircle2, FileWarning, Trash2, RefreshCw, Lock, Activity, Cpu, HardDrive, Upload, FlaskConical, Download, Wifi, WifiOff } from "lucide-react";
+import { Shield, Scan, AlertTriangle, CheckCircle2, FileWarning, Trash2, RefreshCw, Lock, Activity, Cpu, HardDrive, Upload, FlaskConical, Download, Wifi, WifiOff, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,8 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/confirm-dialog";
-import { cn, getApiErrorMessage, WS_URL } from "@/lib/utils";
-import { api } from "@/lib/api";
+import { cn, getApiErrorMessage } from "@/lib/utils";
+import { api, WS_URL } from "@/lib/api";
 
 interface Threat {
   id: string;
@@ -27,27 +27,42 @@ interface Threat {
   severity: "critical" | "high" | "medium" | "low";
   status: "detected" | "quarantined" | "cleaned";
   confidence: number;
+  version?: number | null;
   yara_matches?: string[] | null;
   sandbox_behavior?: string[] | null;
 }
 
 interface ScanResult {
-  filesScanned: number;
-  threatsFound: number;
-  duration: string;
-  status: "idle" | "scanning" | "complete";
+  /** 从提交到收到响应的实测耗时（秒） */
+  durationSeconds: number;
+  status: "idle" | "uploading" | "analyzing" | "complete";
   progress: number;
 }
 
 interface Toast {
   message: string;
-  type: "success" | "error";
+  type: "success" | "error" | "info";
 }
 
 interface BatchResult {
   successCount: number;
   failureCount: number;
   failures: Array<{ id: string; error: string }>;
+}
+
+// 计时封装在模块级：performScan 是事件处理函数而非渲染逻辑，但 react-hooks/purity
+// 规则会把组件体内的 performance.now() 直接调用标记为不纯，放到模块级函数里最清晰
+function nowMs(): number {
+  return performance.now();
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) {
+    return `${seconds.toFixed(1)} 秒`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  return `${minutes} 分 ${String(rest).padStart(2, "0")} 秒`;
 }
 
 const severityColors: Record<string, string> = {
@@ -95,33 +110,31 @@ function validateFile(file: File): string | null {
   return null;
 }
 
-async function runBatch<T>(
+async function runBatch<T extends { id: string }>(
   items: T[],
-  concurrency = 5,
-  worker: (item: T, signal: AbortSignal) => Promise<{ id: string; result: unknown }>,
-  signal?: AbortSignal
+  concurrency: number,
+  worker: (item: T, signal: AbortSignal) => Promise<unknown>,
+  signal: AbortSignal
 ): Promise<BatchResult> {
-  const results: Array<{ id: string; result: unknown }> = [];
-  let failureCount = 0;
+  let successCount = 0;
   const failures: Array<{ id: string; error: string }> = [];
 
   for (let i = 0; i < items.length; i += concurrency) {
-    if (signal?.aborted) break;
+    if (signal.aborted) break;
     const chunk = items.slice(i, i + concurrency);
-    const settled = await Promise.allSettled(chunk.map((item) => worker(item, signal!)));
+    // Promise.allSettled 不保留失败项与入参的对应关系，按索引从 chunk 取回真实 id
+    const settled = await Promise.allSettled(chunk.map((item) => worker(item, signal)));
 
-    for (const outcome of settled) {
+    settled.forEach((outcome, index) => {
       if (outcome.status === "fulfilled") {
-        results.push(outcome.value);
+        successCount++;
       } else {
-        failureCount++;
-        const errorMessage = getApiErrorMessage(outcome.reason);
-        failures.push({ id: "unknown", error: errorMessage });
+        failures.push({ id: chunk[index].id, error: getApiErrorMessage(outcome.reason) });
       }
-    }
+    });
   }
 
-  return { successCount: results.length, failureCount, failures: failures.slice(0, 3) };
+  return { successCount, failureCount: failures.length, failures: failures.slice(0, 3) };
 }
 
 type WsStatus = "connecting" | "connected" | "disconnected" | "reconnecting";
@@ -130,12 +143,12 @@ export default function App() {
   const [threats, setThreats] = useState<Threat[]>([]);
   const [threatsTotal, setThreatsTotal] = useState(0);
   const [scanResult, setScanResult] = useState<ScanResult>({
-    filesScanned: 0,
-    threatsFound: 0,
-    duration: "0:00",
+    durationSeconds: 0,
     status: "idle",
     progress: 0,
   });
+  // 本次会话中实际完成扫描的文件数（每次扫描接口成功返回才 +1）
+  const [totalScanned, setTotalScanned] = useState(0);
   const [realTimeProtection, setRealTimeProtection] = useState(true);
   const [autoQuarantine, setAutoQuarantine] = useState(true);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -157,11 +170,9 @@ export default function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef<number | null>(null);
-  const lastAlertTimeRef = useRef<Map<string, number>>(new Map());
   const batchAbortControllerRef = useRef<AbortController | null>(null);
   const wsUrlRef = useRef(WS_URL);
   const wsTokenRef = useRef("");
-  const heartbeatTimerRef = useRef<number | null>(null);
   const wsStatusRef = useRef<WsStatus>("disconnected");
 
   useEffect(() => {
@@ -237,9 +248,10 @@ export default function App() {
 
     const connect = () => {
       try {
+        // JWT 通过 Sec-WebSocket-Protocol 子协议传递（"bearer.<JWT>"），不再放进 URL 查询参数
         const token = wsTokenRef.current;
-        const url = `${wsUrlRef.current}/ws/monitor?token=${encodeURIComponent(token)}`;
-        ws = new WebSocket(url);
+        const url = `${wsUrlRef.current}/ws/monitor`;
+        ws = new WebSocket(url, [`bearer.${token}`]);
         wsRef.current = ws;
 
         if (!isMounted) return;
@@ -264,82 +276,32 @@ export default function App() {
               return;
             }
 
-            if (data.type === "scan_complete") {
-              const threatId = data.threat_id;
-              if (threatId) {
-                setThreats((prev) => {
-                  const exists = prev.some((t) => t.id === threatId || t.file_id === threatId);
-                  if (!exists) {
-                    const newThreat: Threat = {
-                      id: threatId,
-                      file_id: threatId,
-                      name: data.file_name || "Unknown",
-                      type: data.threat_type || "Unknown",
-                      severity: data.severity || "high",
-                      status: "detected",
-                      confidence: data.confidence || 0,
-                    };
-                    return [newThreat, ...prev];
-                  }
-                  return prev;
-                });
-                setThreatsTotal((prev) => prev + 1);
-              }
-              return;
-            }
-
-            if (!data.is_threat) return;
+            // 后端只会推送 scan_complete 事件（扫描接口检出威胁后广播）
+            if (data.type !== "scan_complete" || !data.threat_id) return;
 
             if (!realTimeProtectionRef.current) {
-              console.log("[WS] 实时防护已关闭，丢弃威胁事件:", data);
+              console.log("[WS] 实时防护已关闭，忽略推送的威胁事件:", data);
               return;
             }
 
-            const now = Date.now();
-            const lastAlert = lastAlertTimeRef.current.get(data.behavior_type);
-            if (lastAlert && now - lastAlert < 5000) {
-              console.log("[WS] 静默期，跳过重复告警:", data.behavior_type);
-              return;
-            }
-            lastAlertTimeRef.current.set(data.behavior_type, now);
-
-            const newThreat: Threat = {
-              id: `ws-${data.event_id}`,
-              file_id: data.event_id,
-              name: data.process_name,
-              type: data.behavior_type,
-              severity: data.risk_score >= 90 ? "critical" : "high",
-              status: "detected",
-              confidence: data.risk_score,
-            };
-
-            setThreats((prev) => [newThreat, ...prev]);
-            setThreatsTotal((prev) => prev + 1);
-
+            const threatId: string = data.threat_id;
             startTransition(() => {
-              setToast({
-                message: `🛡️ 实时防护已拦截: ${data.behavior_type} - ${data.process_name}`,
-                type: "error",
+              setThreats((prev) => {
+                if (prev.some((t) => t.id === threatId)) return prev;
+                const newThreat: Threat = {
+                  id: threatId,
+                  file_id: data.file_id || threatId,
+                  name: data.file_name || "Unknown",
+                  type: data.threat_type || "Unknown",
+                  severity: data.severity || "high",
+                  status: "detected",
+                  confidence: data.confidence || 0,
+                  version: data.version ?? null,
+                };
+                return [newThreat, ...prev];
               });
             });
-
-            api.quarantine(newThreat.id)
-              .then(() => {
-                setThreats((prev) =>
-                  prev.map((t) =>
-                    t.id === newThreat.id ? { ...t, status: "quarantined" } : t
-                  )
-                );
-              })
-              .catch((err) => {
-                console.error("自动隔离失败:", err);
-                startTransition(() => {
-                  setToast({
-                    message: `自动隔离失败: ${getApiErrorMessage(err)}`,
-                    type: "error",
-                  });
-                });
-              });
+            setThreatsTotal((prev) => prev + 1);
           } catch (err) {
             console.error("处理 WebSocket 消息失败:", err);
           }
@@ -401,43 +363,48 @@ export default function App() {
   };
 
   const performScan = async (file: File) => {
-    setScanResult({ filesScanned: 0, threatsFound: 0, duration: "0:00", status: "scanning", progress: 0 });
+    setScanResult({ durationSeconds: 0, status: "uploading", progress: 0 });
+    const startedAt = nowMs();
     try {
-      let progress = 0;
-      const progressInterval = setInterval(() => {
-        progress += 15;
-        if (progress <= 90) {
-          setScanResult((prev) => ({ ...prev, progress, filesScanned: Math.floor(progress * 128) }));
-        }
-      }, 200);
-
-      const data = await api.scanUpload(file, (p) => {
-        progress = p;
-        setScanResult((prev) => ({ ...prev, progress, filesScanned: Math.floor(p * 128) }));
+      const data = await api.scanUpload(file, {
+        // 上传阶段：进度条 0-90 对应真实上传百分比。
+        // 若环境不派发上传事件、先进入了“分析中”，一旦真实进度到达会切回“上传中”自纠正。
+        onProgress: (percent) => {
+          const progress = Math.round((percent * 90) / 100);
+          setScanResult((prev) =>
+            prev.status === "complete"
+              ? prev
+              : { ...prev, status: progress >= 90 ? "analyzing" : "uploading", progress }
+          );
+        },
+        // 文件发送完毕、等待服务端分析：进度停在 90%，文案切换为“AI 分析中”
+        onUploaded: () => {
+          setScanResult((prev) => ({ ...prev, status: "analyzing", progress: 90 }));
+        },
       });
 
-      clearInterval(progressInterval);
-      setScanResult({
-        filesScanned: 1,
-        threatsFound: data.status === "threat_detected" ? 1 : 0,
-        duration: "0:01",
-        status: "complete",
-        progress: 100,
-      });
+      const elapsedSeconds = (nowMs() - startedAt) / 1000;
+      setScanResult({ durationSeconds: elapsedSeconds, status: "complete", progress: 100 });
+      setTotalScanned((prev) => prev + 1);
 
       if (data.status === "threat_detected" && data.threat) {
-        const threat = data.threat as { id: string; name: string; confidence: number };
+        const threat = data.threat;
         setToast({ message: `🚨 发现威胁: ${threat.name} (置信度: ${threat.confidence}%)`, type: "error" });
         if (autoQuarantine) {
-          await quarantineThreat(threat.id);
+          await quarantineThreat(threat.id, threat.version);
         } else {
           fetchThreats();
         }
+      } else if (data.status === "not_analyzed") {
+        setToast({
+          message: "ℹ️ 该文件不是 Windows PE 格式，未进行 AI 恶意代码分析（仅 PE 文件支持检测）",
+          type: "info",
+        });
       } else {
-        setToast({ message: "✅ 文件安全，AI 未检测到威胁", type: "success" });
+        setToast({ message: "✅ PE 文件分析完成，AI 未检测到恶意特征", type: "success" });
       }
     } catch (err) {
-      setScanResult((prev) => ({ ...prev, status: "idle", progress: 0 }));
+      setScanResult({ durationSeconds: 0, status: "idle", progress: 0 });
       setToast({ message: `❌ 扫描失败: ${getApiErrorMessage(err)}`, type: "error" });
     }
   };
@@ -469,9 +436,9 @@ export default function App() {
     setPendingFile(null);
   };
 
-  const quarantineThreat = async (id: string) => {
+  const quarantineThreat = async (id: string, version?: number | null) => {
     try {
-      await api.quarantine(id);
+      await api.quarantine(id, { version });
       setToast({ message: "威胁已成功隔离", type: "success" });
       fetchThreats();
     } catch (err) {
@@ -479,9 +446,9 @@ export default function App() {
     }
   };
 
-  const cleanThreat = async (id: string) => {
+  const cleanThreat = async (id: string, version?: number | null) => {
     try {
-      await api.clean(id);
+      await api.clean(id, { version });
       setToast({ message: "威胁已成功清除", type: "success" });
       fetchThreats();
     } catch (err) {
@@ -489,9 +456,9 @@ export default function App() {
     }
   };
 
-  const restoreThreat = async (id: string) => {
+  const restoreThreat = async (id: string, version?: number | null) => {
     try {
-      await api.restore(id);
+      await api.restore(id, { version });
       setToast({ message: "威胁已成功恢复", type: "success" });
       fetchThreats();
     } catch (err) {
@@ -499,9 +466,9 @@ export default function App() {
     }
   };
 
-  const permanentlyDeleteThreat = async (id: string) => {
+  const permanentlyDeleteThreat = async (id: string, version?: number | null) => {
     try {
-      await api.permanentlyDelete(id);
+      await api.permanentlyDelete(id, { version });
       setToast({ message: "威胁已永久删除", type: "success" });
       fetchThreats();
     } catch (err) {
@@ -548,8 +515,8 @@ export default function App() {
 
     try {
       const worker = type === "quarantine"
-        ? (t: Threat, s: AbortSignal) => api.quarantine(t.id, s).then(() => ({ id: t.id, result: "ok" }))
-        : (t: Threat, s: AbortSignal) => api.clean(t.id, s).then(() => ({ id: t.id, result: "ok" }));
+        ? (t: Threat, s: AbortSignal) => api.quarantine(t.id, { version: t.version, signal: s })
+        : (t: Threat, s: AbortSignal) => api.clean(t.id, { version: t.version, signal: s });
 
       const result = await runBatch(detected, 5, worker, controller.signal);
       setQuarantineDialogOpen(false);
@@ -661,10 +628,18 @@ export default function App() {
       {toast && (
         <div
           className={`fixed top-6 right-6 z-50 px-4 py-3 rounded-lg shadow-lg border flex items-center gap-3 animate-in slide-in-from-top-5 fade-in duration-300 ${
-            toast.type === "success" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-red-50 border-red-200 text-red-800"
+            toast.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : toast.type === "info"
+              ? "bg-sky-50 border-sky-200 text-sky-800"
+              : "bg-red-50 border-red-200 text-red-800"
           }`}
         >
-          {toast.type === "success" ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+          {toast.type === "success"
+            ? <CheckCircle2 className="w-5 h-5" />
+            : toast.type === "info"
+            ? <Info className="w-5 h-5" />
+            : <AlertTriangle className="w-5 h-5" />}
           <span className="font-medium text-sm whitespace-pre-line">{toast.message}</span>
         </div>
       )}
@@ -709,7 +684,7 @@ export default function App() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-slate-500">已扫描文件</p>
-                  <p className="text-2xl font-bold text-slate-900 mt-1">{scanResult.filesScanned.toLocaleString()}</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1">{totalScanned.toLocaleString()}</p>
                 </div>
                 <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
                   <HardDrive className="w-5 h-5 text-blue-600" />
@@ -772,25 +747,40 @@ export default function App() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-slate-600">扫描进度</span>
                     <span className="text-sm font-medium text-slate-900">
-                      {scanResult.status === "scanning" ? `${Math.floor(scanResult.progress)}%` : "就绪"}
+                      {scanResult.status === "uploading" && `上传中 ${Math.floor(scanResult.progress)}%`}
+                      {scanResult.status === "analyzing" && "分析中…"}
+                      {(scanResult.status === "idle" || scanResult.status === "complete") && "就绪"}
                     </span>
                   </div>
-                  <Progress value={scanResult.progress} className="h-2 bg-slate-100" />
-                  {scanResult.status === "scanning" && (
+                  <Progress
+                    value={scanResult.progress}
+                    className={cn("h-2 bg-slate-100", scanResult.status === "analyzing" && "animate-pulse")}
+                  />
+                  {scanResult.status === "uploading" && (
                     <div className="flex items-center gap-2 text-sm text-slate-500">
                       <Activity className="w-4 h-4 animate-pulse text-emerald-600" />
-                       正在提取 PE 特征并进行 AI 推理...
+                      正在上传文件…
+                    </div>
+                  )}
+                  {scanResult.status === "analyzing" && (
+                    <div className="flex items-center gap-2 text-sm text-slate-500">
+                      <Activity className="w-4 h-4 animate-pulse text-emerald-600" />
+                      上传完成，正在提取 PE 特征并进行 AI 推理…
                     </div>
                   )}
                   {scanResult.status === "complete" && (
                     <div className="flex items-center gap-2 text-sm text-emerald-600">
                       <CheckCircle2 className="w-4 h-4" />
-                       扫描完成，用时 {scanResult.duration}
+                      扫描完成，用时 {formatDuration(scanResult.durationSeconds)}
                     </div>
                   )}
-                  <Button onClick={handleScanClick} disabled={scanResult.status === "scanning"} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white">
-                    {scanResult.status === "scanning" ? (
-                      <><RefreshCw className="w-4 h-4 mr-2 animate-spin" /> 分析中...</>
+                  <Button
+                    onClick={handleScanClick}
+                    disabled={scanResult.status === "uploading" || scanResult.status === "analyzing"}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    {scanResult.status === "uploading" || scanResult.status === "analyzing" ? (
+                      <><RefreshCw className="w-4 h-4 mr-2 animate-spin" /> {scanResult.status === "uploading" ? "上传中..." : "分析中..."}</>
                     ) : (
                       <><Upload className="w-4 h-4 mr-2" /> 选择文件扫描</>
                     )}
@@ -810,7 +800,7 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label className="text-sm font-medium text-slate-900">实时防护</Label>
-                    <p className="text-xs text-slate-500 mt-1">实时监控文件行为</p>
+                    <p className="text-xs text-slate-500 mt-1">接收服务端扫描结果的实时推送</p>
                   </div>
                   <Switch checked={realTimeProtection} onCheckedChange={setRealTimeProtection} className="data-[state=checked]:bg-emerald-600" />
                 </div>
@@ -926,20 +916,20 @@ export default function App() {
                             </Button>
                             {threat.status === "detected" && (
                               <>
-                                <Button variant="outline" size="sm" onClick={() => quarantineThreat(threat.id)} className="text-yellow-600 border-yellow-200 hover:bg-yellow-50">
+                                <Button variant="outline" size="sm" onClick={() => quarantineThreat(threat.id, threat.version)} className="text-yellow-600 border-yellow-200 hover:bg-yellow-50">
                                   <Lock className="w-3 h-3 mr-1" /> 隔离
                                 </Button>
-                                <Button size="sm" onClick={() => cleanThreat(threat.id)} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                                <Button size="sm" onClick={() => cleanThreat(threat.id, threat.version)} className="bg-emerald-600 hover:bg-emerald-700 text-white">
                                   <Trash2 className="w-3 h-3 mr-1" /> 清除
                                 </Button>
                               </>
                             )}
                             {threat.status === "quarantined" && (
                               <>
-                                <Button variant="outline" size="sm" onClick={() => restoreThreat(threat.id)} className="text-blue-600 border-blue-200 hover:bg-blue-50">
+                                <Button variant="outline" size="sm" onClick={() => restoreThreat(threat.id, threat.version)} className="text-blue-600 border-blue-200 hover:bg-blue-50">
                                   <RefreshCw className="w-3 h-3 mr-1" /> 恢复
                                 </Button>
-                                <Button size="sm" onClick={() => permanentlyDeleteThreat(threat.id)} className="bg-red-600 hover:bg-red-700 text-white">
+                                <Button size="sm" onClick={() => permanentlyDeleteThreat(threat.id, threat.version)} className="bg-red-600 hover:bg-red-700 text-white">
                                   <Trash2 className="w-3 h-3 mr-1" /> 永久删除
                                 </Button>
                               </>

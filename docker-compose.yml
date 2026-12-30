@@ -7,6 +7,11 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      # 容器内通过服务名 postgres 访问数据库（覆盖 .env 中面向本机的 DATABASE_URL）
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql+asyncpg://shield_user:shield_password@postgres:5432/shield_db}
+      # 多个 Gunicorn Worker 共享限流计数（否则各进程独立计数，限流形同虚设）
+      RATE_LIMIT_STORAGE_URI: ${RATE_LIMIT_STORAGE_URI:-redis://redis:6379/0}
     depends_on:
       postgres:
         condition: service_healthy

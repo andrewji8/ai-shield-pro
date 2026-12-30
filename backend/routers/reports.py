@@ -53,6 +53,7 @@ async def export_report(
                 severity=t.severity,
                 status=t.status,
                 confidence=t.confidence,
+                version=t.version,
                 yara_matches=_safe_json_loads(t.yara_matches),
                 sandbox_behavior=_safe_json_loads(t.sandbox_behavior),
             )

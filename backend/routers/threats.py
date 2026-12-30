@@ -2,7 +2,7 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth import get_current_user
@@ -35,8 +35,8 @@ async def list_threats(
         select(ThreatModel).offset(offset).limit(limit).order_by(ThreatModel.created_at.desc())
     )
     items = result.scalars().all()
-    count_result = await db.execute(select(ThreatModel))
-    total = len(count_result.scalars().all())
+    count_result = await db.execute(select(func.count(ThreatModel.id)))
+    total = count_result.scalar_one()
 
     payload = []
     for item in items:
@@ -49,6 +49,7 @@ async def list_threats(
                 severity=item.severity,
                 status=item.status,
                 confidence=item.confidence,
+                version=item.version,
                 yara_matches=_safe_json_loads(item.yara_matches),
                 sandbox_behavior=_safe_json_loads(item.sandbox_behavior),
             )

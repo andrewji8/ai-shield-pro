@@ -1,0 +1,15 @@
+{
+  // 仅用于 Freecode Worker 预览 / 浏览器端验证的壳：
+  // - 托管 frontend 的真实构建产物（frontend/dist）
+  // - /api/* 与 /ws/monitor 由 preview/worker.js 以 mock 方式应答（模拟真实后端契约与分析延迟）
+  // - /app?e2e=... 指向注入了预览驱动脚本的 app.html，用于浏览器端自动化验证扫描进度
+  // 真实后端是 Python FastAPI（backend/），不由本 Worker 提供。
+  "name": "ai-shield-pro-preview",
+  "main": "preview/worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "none"
+  }
+}

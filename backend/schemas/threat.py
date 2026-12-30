@@ -27,6 +27,8 @@ class ThreatUpdate(BaseModel):
 class ThreatSummary(ThreatBase):
     id: str
     file_id: Optional[str] = None
+    # 乐观锁版本号：客户端执行隔离/恢复/清除/删除时回传，服务端不一致则返回 409
+    version: Optional[int] = None
 
     class Config:
         from_attributes = True

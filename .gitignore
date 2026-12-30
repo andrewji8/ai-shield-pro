@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -8,6 +8,10 @@ env/
 *.db
 shield.db
 threats.db
+
+# Uploaded / quarantined malware samples
+uploads/
+quarantine/
 
 # Node / Frontend
 node_modules/
